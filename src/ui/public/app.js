@@ -60,9 +60,15 @@ function renderStatus() {
   const link = $("#openLink");
   if (d.running && d.port) {
     link.href = `http://localhost:${d.port}`;
+    link.textContent = "打开 cscience ↗";
+    link.classList.remove("btn");
+    link.classList.add("btn", "btn-accent", "btn-sm");
     link.style.display = "";
   } else {
-    link.style.display = "none";
+    // Daemon not running: button becomes a "start" action
+    link.href = "#";
+    link.textContent = "启动 cscience ↗";
+    link.style.display = "";
   }
 }
 
@@ -484,6 +490,36 @@ function esc(s) {
   d.textContent = s == null ? "" : String(s);
   return d.innerHTML;
 }
+
+// ---------- Init ----------
+// ---------- Open/start cscience ----------
+$("#openLink").addEventListener("click", async (e) => {
+  const d = statusData?.daemon || {};
+  if (d.running && d.port) {
+    // Already running: let the link open normally
+    return;
+  }
+  // Not running: start it by switching to the active profile
+  e.preventDefault();
+  const active = profiles.find((p) => p.active);
+  if (!active) {
+    toast("请先选择一个 Profile", "err");
+    return;
+  }
+  toast("正在启动 cscience...", "");
+  const res = await api("/api/switch", { method: "POST", body: JSON.stringify({ name: active.key }) });
+  if (res.ok) {
+    toast("cscience 已启动", "ok");
+    await loadStatus();
+    // Now open the page
+    const nd = statusData?.daemon;
+    if (nd?.running && nd.port) {
+      window.open(`http://localhost:${nd.port}`, "_blank");
+    }
+  } else {
+    toast(`启动失败: ${res.message}`, "err");
+  }
+});
 
 // ---------- Init ----------
 (async () => {
