@@ -2,8 +2,8 @@
 # Build a DMG installer containing csswitch + bun + cscience
 set -e
 
-STAGE=/tmp/csswitch-dmg
-DMG_OUT="$HOME/Desktop/csswitch-installer.dmg"
+STAGE=/tmp/csswitch-dmg-stage
+DMG_OUT="$HOME/Desktop/CS-switch-macos-arm64.dmg"
 
 echo "==> preparing staging dir"
 rm -rf "$STAGE"
@@ -34,10 +34,18 @@ cp "$(dirname "$0")/../installer/install.sh" "$STAGE/install.sh"
 cp "$(dirname "$0")/../installer/README.txt" "$STAGE/README.txt"
 chmod +x "$STAGE/install.sh"
 
-echo "==> creating DMG"
+echo "==> creating DMG (this may take a minute)"
 rm -f "$DMG_OUT" /tmp/csswitch-rw.dmg
-hdiutil create -ov -volname "csswitch" -fs HFS+ -srcfolder "$STAGE" -format UDRW /tmp/csswitch-rw.dmg 2>&1 | tail -1
-hdiutil convert /tmp/csswitch-rw.dmg -format UDZO -o "$DMG_OUT" 2>&1 | tail -1
+
+# Step 1: create read-write DMG with extra space for filesystem overhead
+hdiutil create -ov -volname "CS-switch" -fs HFS+ \
+  -srcfolder "$STAGE" -format UDRW \
+  -size $(( $(du -sk "$STAGE" | cut -f1) + 50000 ))k \
+  /tmp/csswitch-rw.dmg 2>&1 | tail -1
+
+# Step 2: convert to compressed read-only DMG (proper format for distribution)
+hdiutil convert /tmp/csswitch-rw.dmg -format UDZO -imagekey zlib-level=9 -o "$DMG_OUT" 2>&1 | tail -1
+
 rm -f /tmp/csswitch-rw.dmg
 rm -rf "$STAGE"
 
