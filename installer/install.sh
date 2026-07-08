@@ -117,19 +117,21 @@ cat > "$APP_DIR/Contents/Info.plist" << 'PLIST'
 </plist>
 PLIST
 
-# Generate icon (Claude-style coral star)
+# Generate icon (Claude-style coral 4-point starburst, matching web SVG)
 cat > /tmp/make_cs_icon.swift << 'SWIFT'
 import Cocoa
-let size = NSSize(width: 512, height: 512)
+let size = NSSize(width: 1024, height: 1024)
 let image = NSImage(size: size)
 image.lockFocus()
-let bgPath = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 512, height: 512), xRadius: 110, yRadius: 110)
-NSColor(srgbRed: 0.85, green: 0.47, blue: 0.34, alpha: 1.0).setFill()
+// Coral rounded square background
+let bgPath = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 1024, height: 1024), xRadius: 225, yRadius: 225)
+NSColor(srgbRed: 0.851, green: 0.467, blue: 0.341, alpha: 1.0).setFill()
 bgPath.fill()
+// 4-point starburst (matching web SVG)
 let starPath = NSBezierPath()
-let cx = 256.0, cy = 256.0, outerR = 155.0, innerR = 68.0
-for i in 0..<10 {
-    let angle = (Double.pi * 2.0 * Double(i)) / 10.0 - Double.pi / 2
+let cx = 512.0, cy = 512.0, outerR = 340.0, innerR = 90.0
+for i in 0..<8 {
+    let angle = (Double.pi * 2.0 * Double(i)) / 8.0 - Double.pi / 2
     let r = i % 2 == 0 ? outerR : innerR
     let x = cx + r * cos(angle), y = cy + r * sin(angle)
     if i == 0 { starPath.move(to: NSPoint(x: x, y: y)) }
@@ -141,9 +143,10 @@ starPath.fill()
 image.unlockFocus()
 let iconsetURL = URL(fileURLWithPath: "/tmp/cs_icon.iconset")
 try? FileManager.default.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
-let sizes: [(Int, String)] = [(16,""), (32,"@2x"), (32,""), (64,"@2x"), (128,""), (256,"@2x"), (256,""), (512,"@2x"), (512,"")]
+let sizes: [(Int, String)] = [(16,""), (32,"@2x"), (32,""), (64,"@2x"), (128,""), (256,"@2x"), (256,""), (512,"@2x"), (512,""), (1024,"@2x")]
 for (s, suffix) in sizes {
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: s * (suffix.contains("@") ? 2 : 1), pixelsHigh: s * (suffix.contains("@") ? 2 : 1), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32)!
+    let actual = s * (suffix.contains("@") ? 2 : 1)
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: actual, pixelsHigh: actual, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32)!
     rep.size = NSSize(width: s, height: s)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
