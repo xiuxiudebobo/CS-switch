@@ -78,6 +78,40 @@ export function stopDaemon(): void {
 }
 
 /**
+ * Force-kill any process holding the given port (for zombie daemon recovery).
+ * Uses lsof to find the PID, then kills it.
+ */
+export function forceKillPort(port: number): boolean {
+  try {
+    const out = execFileSync("lsof", ["-ti", `:${port}`, "-sTCP:LISTEN"], {
+      timeout: 3000, encoding: "utf8",
+    }).trim();
+    if (!out) return false;
+    for (const pidStr of out.split("\n")) {
+      const pid = parseInt(pidStr.trim(), 10);
+      if (pid > 0) {
+        try { process.kill(pid, "SIGKILL"); } catch {}
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Check if a port is actively listening (regardless of cscience status command). */
+export function isPortListening(port: number): boolean {
+  try {
+    const out = execFileSync("lsof", ["-ti", `:${port}`, "-sTCP:LISTEN"], {
+      timeout: 2000, encoding: "utf8",
+    });
+    return out.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Start the daemon in the background.
  * We use `nohup ... &` via a shell spawn instead of `--detached`, because the
  * `--detached` flag has a "Script not found serve" issue in some cscience builds.
@@ -97,13 +131,20 @@ export function startDaemon(port: number): void {
   child.unref();
 }
 
-/** Wait for daemon to report running, polling up to ~30s (cscience warms 24 MCP connectors). */
+/** Wait for daemon to report running, polling up to ~30s (cscience warms 24 MCP connectors).
+ *  If the port is stuck (zombie process), force-kill and retry once. */
 export async function waitForDaemon(port: number, timeoutMs = 30000): Promise<DaemonStatus> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const s = getStatus();
     if (s.running) return s;
     await Bun.sleep(500);
+  }
+  // Timeout: check if port is listening but status says not running (zombie)
+  if (isPortListening(port)) {
+    // Force kill the zombie and let the caller restart
+    forceKillPort(port);
+    await Bun.sleep(1000);
   }
   throw new Error(`daemon did not come up on port ${port} within ${timeoutMs}ms`);
 }

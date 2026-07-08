@@ -521,6 +521,28 @@ $("#openLink").addEventListener("click", async (e) => {
   }
 });
 
+// ---------- Restart service (force kill zombie + re-switch) ----------
+$("#restartBtn").addEventListener("click", async () => {
+  const btn = $("#restartBtn");
+  btn.disabled = true;
+  btn.textContent = "重启中…";
+  toast("正在强制重启服务…", "");
+  try {
+    const res = await api("/api/restart", { method: "POST" });
+    if (res.ok) {
+      toast("服务已重启", "ok");
+    } else {
+      toast(`重启失败: ${res.message}`, "err");
+    }
+    await loadStatus();
+  } catch (e) {
+    toast(`重启出错: ${e}`, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "⟳ 重启";
+  }
+});
+
 // ---------- Init ----------
 (async () => {
   await loadProfiles();

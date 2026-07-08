@@ -1,5 +1,5 @@
 import { type Config, type Profile, DEFAULT_PORT } from "./types.ts";
-import { getStatus, stopDaemon, startDaemon, waitForDaemon, writeByokEnv } from "./cscience.ts";
+import { getStatus, stopDaemon, startDaemon, waitForDaemon, writeByokEnv, isPortListening, forceKillPort } from "./cscience.ts";
 import { startProxy, stopProxy, isProxyAlive } from "./proxy-manager.ts";
 import { saveConfig } from "./config.ts";
 
@@ -34,11 +34,17 @@ export async function switchTo(
   const port = profile.port ?? DEFAULT_PORT;
   const useProxy = profile.protocol === "openai";
 
-  // 1. Stop daemon if running
-  const beforeStatus = getStatus();
-  if (restart && beforeStatus.running) {
-    stopDaemon();
-    await Bun.sleep(800);
+  // 1. Stop daemon if running (or kill zombie holding the port)
+  if (restart) {
+    const beforeStatus = getStatus();
+    if (beforeStatus.running) {
+      stopDaemon();
+      await Bun.sleep(800);
+    } else if (isPortListening(port)) {
+      // Zombie: status says stopped but port is occupied. Force kill.
+      forceKillPort(port);
+      await Bun.sleep(1000);
+    }
   }
 
   // 2. Stop proxy if we no longer need it (switching to anthropic)

@@ -4,7 +4,7 @@
 type Any = any;
 
 import { loadConfig, getActiveProfile, upsertProfile, removeProfile, validateProfile, reorderProfiles } from "../config.ts";
-import { getStatusCached } from "../cscience.ts";
+import { getStatusCached, forceKillPort, stopDaemon } from "../cscience.ts";
 import { switchTo } from "../switcher.ts";
 import { isProxyAlive } from "../proxy-manager.ts";
 import type { Profile } from "../types.ts";
@@ -62,6 +62,9 @@ export function startUiServer(port: number): void {
       if (path === "/api/reorder" && req.method === "POST") {
         const body = await req.json() as { keys: string[] };
         return jsonResponse(apiReorder(body.keys));
+      }
+      if (path === "/api/restart" && req.method === "POST") {
+        return jsonResponse(await apiRestart());
       }
       if (path.startsWith("/api/profiles/") && req.method === "DELETE") {
         const key = decodeURIComponent(path.slice("/api/profiles/".length));
@@ -174,6 +177,29 @@ function apiReorder(keys: string[]) {
   try {
     reorderProfiles(cfg, keys);
     return { ok: true };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Force restart: kill any zombie/running daemon, then re-switch to active profile. */
+async function apiRestart() {
+  const cfg = loadConfig();
+  const active = getActiveProfile(cfg);
+  if (!active) {
+    return { ok: false, message: "no active profile to restart" };
+  }
+  const port = active.profile.port ?? DEFAULT_PORT;
+  // Kill anything on the port (zombie or running daemon)
+  forceKillPort(port);
+  await Bun.sleep(1000);
+  // Also try graceful stop
+  stopDaemon();
+  await Bun.sleep(500);
+  // Re-switch (writes byok.env + starts proxy if needed + starts daemon)
+  try {
+    const result = await switchTo(cfg, active.key, { restart: true });
+    return result;
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

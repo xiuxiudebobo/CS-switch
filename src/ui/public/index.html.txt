@@ -35,6 +35,7 @@
           <span class="chip-val">…</span>
         </div>
         <a id="openLink" class="btn btn-accent btn-sm" href="#" target="_blank">打开 cscience ↗</a>
+        <button id="restartBtn" class="btn btn-sm" title="强制重启 cscience 服务（修复卡死）">⟳ 重启</button>
       </div>
     </header>
 
