@@ -23,6 +23,8 @@ export interface Profile {
   maxTokens?: number;
   /** Strip tools/tool_choice from requests (for models without function-calling support). */
   stripTools?: boolean;
+  /** Sort order for UI display. Lower = higher in the list. Auto-assigned on first load. */
+  order?: number;
 }
 
 export interface Config {

@@ -77,13 +77,18 @@ function renderRows() {
   for (const p of profiles) {
     const row = document.createElement("div");
     row.className = "profile-row" + (p.active ? " active" : "");
+    row.dataset.key = p.key;
+    row.draggable = false; // only draggable via handle
     const modelCount = p.modelCount || 0;
     const protoBadge = `<span class="badge ${p.protocol}">${p.protocol}</span>`;
     const activeTag = p.active ? ' <span class="badge active-tag">当前</span>' : "";
     row.innerHTML = `
       <div class="col-name">
-        <div>${esc(p.name)}</div>
-        <div class="pkey">${esc(p.key)}</div>
+        <span class="drag-handle" title="拖动排序">⠿</span>
+        <div class="name-text">
+          <div>${esc(p.name)}</div>
+          <div class="pkey">${esc(p.key)}</div>
+        </div>
       </div>
       <div class="col-proto">${protoBadge}${activeTag}</div>
       <div class="col-url" title="${esc(p.baseUrl)}">${esc(p.baseUrl)}</div>
@@ -100,6 +105,79 @@ function renderRows() {
   }
 }
 
+// ---------- Drag & drop sorting ----------
+let dragSrcRow = null;
+
+$("#profileRows").addEventListener("dragstart", (e) => {
+  const row = e.target.closest(".profile-row");
+  if (!row) return;
+  dragSrcRow = row;
+  row.classList.add("dragging");
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", row.dataset.key);
+});
+
+$("#profileRows").addEventListener("dragend", (e) => {
+  const row = e.target.closest(".profile-row");
+  if (row) row.classList.remove("dragging");
+  // Clean up any drop indicators
+  $$(".profile-row").forEach((r) => {
+    r.classList.remove("drop-before", "drop-after");
+  });
+  dragSrcRow = null;
+});
+
+$("#profileRows").addEventListener("dragover", (e) => {
+  if (!dragSrcRow) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  const target = e.target.closest(".profile-row");
+  if (!target || target === dragSrcRow) return;
+  // Clear previous indicators
+  $$(".profile-row").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  // Determine if cursor is in top or bottom half of the target row
+  const rect = target.getBoundingClientRect();
+  const isAbove = e.clientY < rect.top + rect.height / 2;
+  target.classList.add(isAbove ? "drop-before" : "drop-after");
+});
+
+$("#profileRows").addEventListener("drop", async (e) => {
+  e.preventDefault();
+  if (!dragSrcRow) return;
+  const target = e.target.closest(".profile-row");
+  if (!target || target === dragSrcRow) return;
+  const rect = target.getBoundingClientRect();
+  const isAbove = e.clientY < rect.top + rect.height / 2;
+  // Reorder DOM
+  const wrap = $("#profileRows");
+  if (isAbove) {
+    wrap.insertBefore(dragSrcRow, target);
+  } else {
+    wrap.insertBefore(dragSrcRow, target.nextSibling);
+  }
+  // Persist new order
+  const newKeys = [...wrap.querySelectorAll(".profile-row")].map((r) => r.dataset.key);
+  // Update local profiles array order
+  const keyMap = new Map(profiles.map((p) => [p.key, p]));
+  profiles = newKeys.map((k) => keyMap.get(k)).filter(Boolean);
+  // Save to server (fire and forget, show toast on result)
+  api("/api/reorder", { method: "POST", body: JSON.stringify({ keys: newKeys }) })
+    .then((res) => { if (!res.ok) toast("排序保存失败", "err"); });
+  // Clean up indicators
+  $$(".profile-row").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+});
+
+// Make handle trigger row dragging
+$("#profileRows").addEventListener("mousedown", (e) => {
+  const handle = e.target.closest(".drag-handle");
+  if (!handle) return;
+  const row = handle.closest(".profile-row");
+  if (row) row.draggable = true;
+});
+$("#profileRows").addEventListener("mouseup", (e) => {
+  $$(".profile-row").forEach((r) => { if (!r.classList.contains("dragging")) r.draggable = false; });
+});
+
 // ---------- Table action delegation ----------
 $("#profileRows").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-act]");
@@ -108,11 +186,29 @@ $("#profileRows").addEventListener("click", async (e) => {
   const key = btn.dataset.key;
 
   if (act === "switch") {
+    // Optimistic UI: update active state immediately
+    const prevActive = profiles.find((p) => p.active);
+    if (prevActive) prevActive.active = false;
+    const target = profiles.find((p) => p.key === key);
+    if (target) target.active = true;
+    renderRows();
+    // Update status bar optimistically
+    statusData = statusData || {};
+    if (statusData.activeProfile) statusData.activeProfile = { key, name: target?.name || key, protocol: target?.protocol || "anthropic" };
+    renderStatus();
+
     btn.disabled = true;
     btn.textContent = "切换中…";
     const res = await api("/api/switch", { method: "POST", body: JSON.stringify({ name: key }) });
-    toast(res.ok ? `已切换到 ${key}` : `失败: ${res.message}`, res.ok ? "ok" : "err");
-    await loadProfiles();
+    if (!res.ok) {
+      // Rollback
+      if (prevActive) prevActive.active = true;
+      if (target) target.active = false;
+      renderRows();
+      toast(`失败: ${res.message}`, "err");
+    } else {
+      toast(`已切换到 ${key}`, "ok");
+    }
     await loadStatus();
   } else if (act === "edit") {
     openModal(key);
@@ -396,5 +492,5 @@ function esc(s) {
 (async () => {
   await loadProfiles();
   await loadStatus();
-  setInterval(loadStatus, 5000);
+  setInterval(loadStatus, 3000);
 })();

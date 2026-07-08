@@ -3,8 +3,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
-import { loadConfig, getActiveProfile, upsertProfile, removeProfile, validateProfile } from "../config.ts";
-import { getStatus } from "../cscience.ts";
+import { loadConfig, getActiveProfile, upsertProfile, removeProfile, validateProfile, reorderProfiles } from "../config.ts";
+import { getStatusCached } from "../cscience.ts";
 import { switchTo } from "../switcher.ts";
 import { isProxyAlive } from "../proxy-manager.ts";
 import type { Profile } from "../types.ts";
@@ -59,6 +59,10 @@ export function startUiServer(port: number): void {
         const body = await req.json() as { url: string; key: string; protocol: string };
         return jsonResponse(await apiDetectModels(body.url, body.key, body.protocol as any));
       }
+      if (path === "/api/reorder" && req.method === "POST") {
+        const body = await req.json() as { keys: string[] };
+        return jsonResponse(apiReorder(body.keys));
+      }
       if (path.startsWith("/api/profiles/") && req.method === "DELETE") {
         const key = decodeURIComponent(path.slice("/api/profiles/".length));
         return jsonResponse(apiDeleteProfile(key));
@@ -90,7 +94,10 @@ function jsonResponse(data: Any, status = 200): Response {
 
 async function apiGetProfiles() {
   const cfg = loadConfig();
-  const profiles = Object.entries(cfg.profiles).map(([key, p]) => ({
+  // Sort by order field for consistent UI display
+  const entries = Object.entries(cfg.profiles)
+    .sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0));
+  const profiles = entries.map(([key, p]) => ({
     key,
     name: p.name,
     protocol: p.protocol,
@@ -111,7 +118,7 @@ async function apiGetProfiles() {
 async function apiGetStatus() {
   const cfg = loadConfig();
   const active = getActiveProfile(cfg);
-  const status = getStatus();
+  const status = getStatusCached();
   const proxyAlive = await isProxyAlive();
   return {
     activeProfile: active ? { key: active.key, name: active.profile.name, protocol: active.profile.protocol } : null,
@@ -149,6 +156,16 @@ function apiDeleteProfile(key: string) {
   try {
     removeProfile(cfg, key);
     return { ok: true, message: `removed profile '${key}'` };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+function apiReorder(keys: string[]) {
+  const cfg = loadConfig();
+  try {
+    reorderProfiles(cfg, keys);
+    return { ok: true };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

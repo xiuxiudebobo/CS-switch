@@ -53,6 +53,21 @@ export function getStatus(): DaemonStatus {
   }
 }
 
+/** Cached status result to avoid spawning cscience on every poll. TTL = 3 seconds. */
+let statusCache: { data: DaemonStatus; ts: number } | null = null;
+const STATUS_CACHE_TTL = 3000;
+
+/** Returns cached status if fresh (< 3s old), otherwise queries fresh. */
+export function getStatusCached(): DaemonStatus {
+  const now = Date.now();
+  if (statusCache && now - statusCache.ts < STATUS_CACHE_TTL) {
+    return statusCache.data;
+  }
+  const data = getStatus();
+  statusCache = { data, ts: now };
+  return data;
+}
+
 /** Stop the daemon. Idempotent and safe to call when nothing is running. */
 export function stopDaemon(): void {
   try {

@@ -34,6 +34,7 @@ export function loadConfig(): Config {
       profiles: seedProfiles(),
       lastPort: DEFAULT_PORT,
     };
+    ensureOrder(seed);
     saveConfig(seed);
     return seed;
   }
@@ -41,10 +42,49 @@ export function loadConfig(): Config {
   try {
     const cfg = JSON.parse(raw) as Config;
     if (cfg.version !== 1) throw new Error(`unsupported config version: ${cfg.version}`);
+    // Ensure all profiles have an order field (migration for older configs)
+    let needsSave = ensureOrder(cfg);
+    if (needsSave) saveConfig(cfg);
     return cfg;
   } catch (e) {
     throw new Error(`failed to parse ${CONFIG_FILE}: ${(e as Error).message}`);
   }
+}
+
+/** Assign sequential order values to any profiles missing them. Returns true if changes were made. */
+function ensureOrder(cfg: Config): boolean {
+  const keys = Object.keys(cfg.profiles);
+  let changed = false;
+  let nextOrder = 0;
+  for (const key of keys) {
+    const p = cfg.profiles[key];
+    if (p.order == null) {
+      p.order = nextOrder;
+      changed = true;
+    }
+    nextOrder = Math.max(nextOrder, p.order! + 1);
+  }
+  return changed;
+}
+
+/** Reorder profiles by the given key sequence. Rebuilds the profiles object to match. */
+export function reorderProfiles(cfg: Config, keys: string[]): void {
+  // Build a new ordered object
+  const ordered: Record<string, Profile> = {};
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (cfg.profiles[key]) {
+      ordered[key] = { ...cfg.profiles[key], order: i };
+    }
+  }
+  // Preserve any profiles not in the keys array (append at end)
+  for (const key of Object.keys(cfg.profiles)) {
+    if (!ordered[key]) {
+      ordered[key] = { ...cfg.profiles[key], order: Object.keys(ordered).length };
+    }
+  }
+  cfg.profiles = ordered;
+  saveConfig(cfg);
 }
 
 /** Persist config to disk atomically. */
