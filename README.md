@@ -93,7 +93,7 @@ csswitch add \
 
 ```bash
 # 检测某 profile 的可用模型
-csswitch detect julykaoyan
+csswitch detect my-profile
 
 # 也可以用 flag 方式检测任意端点
 csswitch detect --url https://api.example.com/v1 --key sk-xxx --protocol openai
