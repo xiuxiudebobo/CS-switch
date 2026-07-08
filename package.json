@@ -1,0 +1,28 @@
+{
+  "name": "cs-switch",
+  "version": "0.1.0",
+  "description": "Local multi-endpoint config switcher for cscience, with an Anthropic<->OpenAI protocol translation proxy.",
+  "type": "module",
+  "license": "MIT",
+  "author": "xiuxiudebobo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiuxiudebobo/CS-switch.git"
+  },
+  "homepage": "https://github.com/xiuxiudebobo/CS-switch",
+  "bugs": {
+    "url": "https://github.com/xiuxiudebobo/CS-switch/issues"
+  },
+  "bin": {
+    "csswitch": "src/index.ts"
+  },
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "build": "bun build src/index.ts --compile --minify --outfile dist/csswitch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/bun": "^1.1.0"
+  }
+}

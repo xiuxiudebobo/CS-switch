@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.bun-build
+bun.lock
+.DS_Store
+*.dmg
+*.log

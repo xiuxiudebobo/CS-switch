@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>csswitch · 端点切换器</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="logo" width="26" height="26" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="256" height="256" rx="48" fill="#d97757"/>
+          <path d="M128 40 L140 100 L200 88 L150 128 L200 168 L140 156 L128 216 L116 156 L56 168 L106 128 L56 88 L116 100 Z"
+                fill="#ffffff" opacity="0.95"/>
+        </svg>
+        <h1>csswitch</h1>
+      </div>
+      <div class="status-bar">
+        <div class="status-pill" id="stDaemon">
+          <span class="dot"></span>
+          <span class="pill-text">cscience</span>
+          <span class="pill-val">…</span>
+        </div>
+        <div class="status-pill" id="stProxy">
+          <span class="dot"></span>
+          <span class="pill-text">代理</span>
+          <span class="pill-val">…</span>
+        </div>
+        <div class="profile-chip" id="stActive">
+          <span class="chip-label">当前</span>
+          <span class="chip-val">…</span>
+        </div>
+        <a id="openLink" class="btn btn-accent btn-sm" href="#" target="_blank">打开 cscience ↗</a>
+      </div>
+    </header>
+
+    <main>
+      <div class="section-head">
+        <h2>Profiles</h2>
+        <button class="btn btn-accent btn-sm" id="addBtn">+ 添加</button>
+      </div>
+
+      <div class="profile-table">
+        <div class="profile-row profile-header">
+          <div class="col-name">名称</div>
+          <div class="col-proto">协议</div>
+          <div class="col-url">端点</div>
+          <div class="col-models">模型</div>
+          <div class="col-actions">操作</div>
+        </div>
+        <div id="profileRows"></div>
+      </div>
+    </main>
+
+    <!-- Add/Edit modal -->
+    <div class="modal-overlay" id="modal" hidden>
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="modalTitle">添加 Profile</h3>
+          <button class="btn-icon" id="modalClose">✕</button>
+        </div>
+        <form id="profileForm" class="form">
+          <input type="hidden" id="f_origKey" />
+          <div class="form-grid">
+            <label>标识 Key<input id="f_key" placeholder="ark / default" /></label>
+            <label>显示名称<input id="f_name" placeholder="火山方舟 ARK" /></label>
+            <label>协议
+              <select id="f_protocol">
+                <option value="anthropic">anthropic（直连）</option>
+                <option value="openai">openai（翻译代理）</option>
+              </select>
+            </label>
+            <label>端口<input id="f_port" type="number" value="8233" /></label>
+          </div>
+          <label>API Key<input id="f_apiKey" placeholder="sk-..." /></label>
+          <label>Base URL<input id="f_baseUrl" placeholder="https://..." /></label>
+
+          <details class="advanced">
+            <summary>高级设置</summary>
+            <div class="form-grid">
+              <label>Max Tokens 上限
+                <input id="f_maxTokens" type="number" placeholder="0 = 自动(8192)" />
+              </label>
+              <label class="checkbox-label">
+                <input id="f_stripTools" type="checkbox" />
+                <span>剥离工具调用（模型不支持 function calling 时勾选）</span>
+              </label>
+            </div>
+          </details>
+
+          <label>备注<input id="f_notes" placeholder="可选" /></label>
+
+          <div class="model-section">
+            <div class="model-head">
+              <span class="model-label">
+                <input type="checkbox" id="selectAllModelsCb" title="全选/取消全选" />
+                模型列表 <span class="model-count-badge" id="modelCount">0</span>
+              </span>
+              <button type="button" class="btn btn-sm" id="detectBtn">🔍 检测模型</button>
+            </div>
+            <div class="model-list" id="modelList">
+              <div class="model-empty">点击「检测模型」自动获取，或下方手动输入模型 ID</div>
+            </div>
+            <div class="model-add-row">
+              <input type="text" id="modelAddInput" class="model-add-input" placeholder="输入模型 ID，如 claude-sonnet-4-20250514" />
+              <button type="button" class="btn btn-sm" id="modelAddBtn">添加</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn" id="modalCancel">取消</button>
+            <button type="submit" class="btn btn-accent">保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
