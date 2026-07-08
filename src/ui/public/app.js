@@ -524,24 +524,30 @@ $("#openLink").addEventListener("click", async (e) => {
 // ---------- Restart service (force kill zombie + re-switch) ----------
 $("#restartBtn").addEventListener("click", async () => {
   const btn = $("#restartBtn");
+  if (btn.disabled) return; // prevent double-click
   btn.disabled = true;
+  const origText = btn.textContent;
   btn.textContent = "重启中…";
-  toast("正在强制重启服务…", "");
+  toast("正在强制重启服务（约 10 秒）…", "");
   try {
-    const res = await api("/api/restart", { method: "POST" });
+    const res = await api("/api/restart", { method: "POST", body: "{}" });
     if (res.ok) {
-      toast("服务已重启", "ok");
+      toast("服务已重启，正在刷新状态…", "ok");
     } else {
-      toast(`重启失败: ${res.message}`, "err");
+      toast(`重启失败: ${res.message || "未知错误"}`, "err");
     }
+    // Wait a moment for daemon to warm up, then refresh
+    await Bun_sleep(2000);
     await loadStatus();
   } catch (e) {
     toast(`重启出错: ${e}`, "err");
   } finally {
     btn.disabled = false;
-    btn.textContent = "⟳ 重启";
+    btn.textContent = origText;
   }
 });
+
+function Bun_sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 // ---------- Init ----------
 (async () => {
