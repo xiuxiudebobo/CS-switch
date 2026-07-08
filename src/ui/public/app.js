@@ -230,7 +230,7 @@ function openModal(key) {
   $("#f_name").value = p ? p.name : "";
   $("#f_protocol").value = p ? p.protocol : "anthropic";
   $("#f_apiKey").value = "";
-  $("#f_apiKey").placeholder = p ? `${p.apiKeyMasked} (留空则不改)` : "sk-...";
+  $("#f_apiKey").placeholder = p ? `${p.apiKeyMasked}（留空不修改）` : "sk-...";
   $("#f_baseUrl").value = p ? p.baseUrl : "";
   $("#f_port").value = p ? p.port : "8233";
   $("#f_notes").value = p ? (p.notes || "") : "";
@@ -452,12 +452,9 @@ $("#profileForm").addEventListener("submit", async (e) => {
     stripTools: $("#f_stripTools").checked,
   };
 
-  if (origKey && !profile.apiKey) {
-    toast("编辑时需重新填写 API Key", "err");
-    $("#f_apiKey").focus();
-    return;
-  }
-  if (!profile.apiKey) { toast("API Key 不能为空", "err"); return; }
+  // Editing existing profile: empty apiKey is OK (server preserves original)
+  // Only block if it's a NEW profile with no apiKey
+  if (!origKey && !profile.apiKey) { toast("API Key 不能为空", "err"); return; }
   if (!profile.baseUrl) { toast("Base URL 不能为空", "err"); return; }
 
   const res = await api("/api/profiles", {

@@ -143,6 +143,14 @@ async function apiSwitch(name: string, restart: boolean) {
 function apiAddProfile(key: string, profile: Profile) {
   const cfg = loadConfig();
   try {
+    // When editing an existing profile, allow empty apiKey = keep the original
+    if (!profile.apiKey?.trim() && cfg.profiles[key]) {
+      profile.apiKey = cfg.profiles[key].apiKey;
+    }
+    // Also preserve order if editing (don't reset order)
+    if (cfg.profiles[key] && profile.order == null) {
+      profile.order = cfg.profiles[key].order;
+    }
     validateProfile(profile);
     upsertProfile(cfg, key, profile);
     return { ok: true, message: `saved profile '${key}'` };
