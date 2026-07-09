@@ -513,28 +513,38 @@ $("#powerBtn").addEventListener("click", async () => {
     } catch (e) {
       toast(`停止出错: ${e}`, "err");
     }
-    await Bun_sleep(1000);
+    await Bun_sleep(1500);
     await loadStatus();
+    btn.disabled = false;
   } else {
-    // START (switch to active profile)
+    // START
     const active = profiles.find((p) => p.active);
-    if (!active) { toast("请先选择一个 Profile", "err"); btn.disabled = false; return; }
+    if (!active) {
+      toast("请先选择一个 Profile", "err");
+      btn.disabled = false;
+      return;
+    }
     btn.textContent = "启动中…";
     toast("正在启动服务（约 10 秒）…", "");
     try {
       const res = await api("/api/restart", { method: "POST", body: "{}" });
       if (res.ok) {
         toast("服务已启动", "ok");
+        await Bun_sleep(2000);
+        await loadStatus();
+        // Auto-open cscience if daemon came up
+        const nd = statusData?.daemon;
+        if (nd?.running && nd.port) {
+          window.open(`http://localhost:${nd.port}`, "_blank");
+        }
       } else {
         toast(`启动失败: ${res.message || "未知错误"}`, "err");
       }
-      await Bun_sleep(2000);
-      await loadStatus();
     } catch (e) {
       toast(`启动出错: ${e}`, "err");
     }
+    btn.disabled = false;
   }
-  btn.disabled = false;
 });
 
 function Bun_sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
