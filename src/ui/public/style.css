@@ -45,7 +45,7 @@ body {
   margin-bottom: 32px;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand .logo { display: block; flex-shrink: 0; }
+.brand .logo { width: 28px; height: 28px; border-radius: 6px; display: block; flex-shrink: 0; }
 .brand h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.3px; color: var(--text); }
 
 /* Status bar: mixed elements, visually distinct */
