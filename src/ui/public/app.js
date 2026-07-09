@@ -58,17 +58,21 @@ function renderStatus() {
     : "(未选择)";
 
   const link = $("#openLink");
+  const powerBtn = $("#powerBtn");
   if (d.running && d.port) {
+    // Running: show stop button + open link
+    powerBtn.textContent = "⏹ 停止";
+    powerBtn.className = "btn btn-danger btn-sm";
+    powerBtn.title = "停止 cscience 服务";
     link.href = `http://localhost:${d.port}`;
-    link.textContent = "打开 cscience ↗";
-    link.classList.remove("btn");
-    link.classList.add("btn", "btn-accent", "btn-sm");
+    link.textContent = "打开 ↗";
     link.style.display = "";
   } else {
-    // Daemon not running: button becomes a "start" action
-    link.href = "#";
-    link.textContent = "启动 cscience ↗";
-    link.style.display = "";
+    // Stopped: show start button, hide open link
+    powerBtn.textContent = "▶ 启动";
+    powerBtn.className = "btn btn-accent btn-sm";
+    powerBtn.title = "启动 cscience 服务";
+    link.style.display = "none";
   }
 }
 
@@ -492,59 +496,45 @@ function esc(s) {
 }
 
 // ---------- Init ----------
-// ---------- Open/start cscience ----------
-$("#openLink").addEventListener("click", async (e) => {
+// ---------- Power button: start/stop cscience ----------
+$("#powerBtn").addEventListener("click", async () => {
+  const btn = $("#powerBtn");
+  if (btn.disabled) return;
   const d = statusData?.daemon || {};
-  if (d.running && d.port) {
-    // Already running: let the link open normally
-    return;
-  }
-  // Not running: start it by switching to the active profile
-  e.preventDefault();
-  const active = profiles.find((p) => p.active);
-  if (!active) {
-    toast("请先选择一个 Profile", "err");
-    return;
-  }
-  toast("正在启动 cscience...", "");
-  const res = await api("/api/switch", { method: "POST", body: JSON.stringify({ name: active.key }) });
-  if (res.ok) {
-    toast("cscience 已启动", "ok");
-    await loadStatus();
-    // Now open the page
-    const nd = statusData?.daemon;
-    if (nd?.running && nd.port) {
-      window.open(`http://localhost:${nd.port}`, "_blank");
-    }
-  } else {
-    toast(`启动失败: ${res.message}`, "err");
-  }
-});
-
-// ---------- Restart service (force kill zombie + re-switch) ----------
-$("#restartBtn").addEventListener("click", async () => {
-  const btn = $("#restartBtn");
-  if (btn.disabled) return; // prevent double-click
   btn.disabled = true;
-  const origText = btn.textContent;
-  btn.textContent = "重启中…";
-  toast("正在强制重启服务（约 10 秒）…", "");
-  try {
-    const res = await api("/api/restart", { method: "POST", body: "{}" });
-    if (res.ok) {
-      toast("服务已重启，正在刷新状态…", "ok");
-    } else {
-      toast(`重启失败: ${res.message || "未知错误"}`, "err");
+
+  if (d.running) {
+    // STOP
+    btn.textContent = "停止中…";
+    toast("正在停止服务…", "");
+    try {
+      const res = await api("/api/stop", { method: "POST", body: "{}" });
+      toast(res.ok ? "服务已停止" : `停止失败: ${res.message}`, res.ok ? "ok" : "err");
+    } catch (e) {
+      toast(`停止出错: ${e}`, "err");
     }
-    // Wait a moment for daemon to warm up, then refresh
-    await Bun_sleep(2000);
+    await Bun_sleep(1000);
     await loadStatus();
-  } catch (e) {
-    toast(`重启出错: ${e}`, "err");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = origText;
+  } else {
+    // START (switch to active profile)
+    const active = profiles.find((p) => p.active);
+    if (!active) { toast("请先选择一个 Profile", "err"); btn.disabled = false; return; }
+    btn.textContent = "启动中…";
+    toast("正在启动服务（约 10 秒）…", "");
+    try {
+      const res = await api("/api/restart", { method: "POST", body: "{}" });
+      if (res.ok) {
+        toast("服务已启动", "ok");
+      } else {
+        toast(`启动失败: ${res.message || "未知错误"}`, "err");
+      }
+      await Bun_sleep(2000);
+      await loadStatus();
+    } catch (e) {
+      toast(`启动出错: ${e}`, "err");
+    }
   }
+  btn.disabled = false;
 });
 
 function Bun_sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }

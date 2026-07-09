@@ -4,9 +4,9 @@
 type Any = any;
 
 import { loadConfig, getActiveProfile, upsertProfile, removeProfile, validateProfile, reorderProfiles } from "../config.ts";
-import { getStatusCached, forceKillPort, stopDaemon } from "../cscience.ts";
+import { getStatusCached, forceKillPort, stopDaemon, isPortListening } from "../cscience.ts";
 import { switchTo } from "../switcher.ts";
-import { isProxyAlive } from "../proxy-manager.ts";
+import { isProxyAlive, stopProxy } from "../proxy-manager.ts";
 import type { Profile } from "../types.ts";
 import { DEFAULT_PORT } from "../types.ts";
 import { execSync } from "node:child_process";
@@ -65,6 +65,9 @@ export function startUiServer(port: number): void {
       }
       if (path === "/api/restart" && req.method === "POST") {
         return jsonResponse(await apiRestart());
+      }
+      if (path === "/api/stop" && req.method === "POST") {
+        return jsonResponse(apiStop());
       }
       if (path.startsWith("/api/profiles/") && req.method === "DELETE") {
         const key = decodeURIComponent(path.slice("/api/profiles/".length));
@@ -200,6 +203,21 @@ async function apiRestart() {
   try {
     const result = await switchTo(cfg, active.key, { restart: true });
     return result;
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Stop everything: daemon + proxy. */
+function apiStop() {
+  const cfg = loadConfig();
+  const active = getActiveProfile(cfg);
+  const port = active?.profile.port ?? DEFAULT_PORT;
+  try {
+    stopDaemon();
+    if (isPortListening(port)) forceKillPort(port);
+    stopProxy();
+    return { ok: true, message: "stopped" };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
